@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Santhoshrekanar Tick-Tack-Toe Game</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: #1a1a2e;
+      font-family: 'Segoe UI', sans-serif;
+      color: #eee;
+    }
+
+    h1 {
+      font-size: 3.2rem;
+      margin-bottom: 1rem;
+      letter-spacing: 4px;
+      text-transform: uppercase;
+      background: linear-gradient(90deg, #e94560, #f5a623, #a8dadc, #e94560);
+      background-size: 200% auto;
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      animation: shimmer 4s linear infinite;
+    }
+
+    @keyframes shimmer {
+      to { background-position: 200% center; }
+    }
+
+    #mode-selector {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 1.4rem;
+    }
+
+    .mode-btn {
+      padding: 0.5rem 1.3rem;
+      border: 2px solid #0f3460;
+      border-radius: 8px;
+      background: #16213e;
+      color: #888;
+      font-size: 0.95rem;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .mode-btn.active {
+      border-color: #e94560;
+      color: #fff;
+      background: #0f3460;
+    }
+
+    #score {
+      display: flex;
+      gap: 2rem;
+      margin-bottom: 1.2rem;
+      font-size: 0.95rem;
+      color: #888;
+    }
+
+    #score span { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+    #score b { font-size: 1.4rem; color: #eee; }
+    .label-x { color: #e94560; }
+    .label-o { color: #a8dadc; }
+
+    #status {
+      font-size: 1.2rem;
+      margin-bottom: 1.5rem;
+      height: 1.5rem;
+      color: #a8dadc;
+    }
+
+    #board {
+      display: grid;
+      grid-template-columns: repeat(3, 110px);
+      grid-template-rows: repeat(3, 110px);
+      gap: 8px;
+    }
+
+    .cell {
+      background: #16213e;
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 3rem;
+      font-weight: bold;
+      cursor: pointer;
+      transition: background 0.15s, transform 0.1s;
+      user-select: none;
+    }
+
+    .cell:hover:not(.taken):not(.blocked) {
+      background: #0f3460;
+      transform: scale(1.05);
+    }
+
+    .cell.blocked { cursor: default; }
+    .cell.x { color: #e94560; }
+    .cell.o { color: #a8dadc; }
+
+    .cell.win {
+      background: #0f3460;
+      animation: pulse 0.5s ease-in-out;
+    }
+
+    @keyframes pulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.1); }
+    }
+
+    #restart {
+      margin-top: 1.8rem;
+      padding: 0.7rem 2.2rem;
+      font-size: 1rem;
+      background: #e94560;
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      letter-spacing: 1px;
+      transition: background 0.15s, transform 0.1s;
+    }
+
+    #restart:hover { background: #c73652; transform: scale(1.05); }
+  </style>
+</head>
+<body>
+  <h1>Santhoshrekanar Tick-Tack-Toe Game</h1>
+
+  <div id="mode-selector">
+    <button class="mode-btn active" data-mode="1">1 Player (vs AI)</button>
+    <button class="mode-btn" data-mode="2">2 Players</button>
+  </div>
+
+  <div id="score">
+    <span><span class="label-x" id="label-x">You (X)</span><b id="score-x">0</b></span>
+    <span><span style="color:#888">Draws</span><b id="score-d">0</b></span>
+    <span><span class="label-o" id="label-o">AI (O)</span><b id="score-o">0</b></span>
+  </div>
+
+  <div id="status">Your turn</div>
+
+  <div id="board">
+    <div class="cell" data-i="0"></div>
+    <div class="cell" data-i="1"></div>
+    <div class="cell" data-i="2"></div>
+    <div class="cell" data-i="3"></div>
+    <div class="cell" data-i="4"></div>
+    <div class="cell" data-i="5"></div>
+    <div class="cell" data-i="6"></div>
+    <div class="cell" data-i="7"></div>
+    <div class="cell" data-i="8"></div>
+  </div>
+
+  <button id="restart">Restart</button>
+
+  <script>
+    const WINS = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+    const cells = document.querySelectorAll('.cell');
+    const statusEl = document.getElementById('status');
+    const labelX = document.getElementById('label-x');
+    const labelO = document.getElementById('label-o');
+
+    let board, current, over, mode = 1;
+    const scores = { X: 0, O: 0, D: 0 };
+
+    // --- Mode selector ---
+    document.querySelectorAll('.mode-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.mode-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        mode = +btn.dataset.mode;
+        labelX.textContent = mode === 1 ? 'You (X)' : 'X';
+        labelO.textContent = mode === 1 ? 'AI (O)' : 'O';
+        scores.X = scores.O = scores.D = 0;
+        updateScore();
+        init();
+      });
+    });
+
+    function init() {
+      board = Array(9).fill(null);
+      current = 'X';
+      over = false;
+      cells.forEach(c => { c.textContent = ''; c.className = 'cell'; });
+      statusEl.textContent = mode === 1 ? 'Your turn' : "X's turn";
+    }
+
+    function checkWin(b) {
+      for (const [a, i, c] of WINS) {
+        if (b[a] && b[a] === b[i] && b[a] === b[c]) return [a, i, c];
+      }
+      return null;
+    }
+
+    function place(i, player) {
+      board[i] = player;
+      cells[i].textContent = player;
+      cells[i].classList.add(player.toLowerCase(), 'taken');
+    }
+
+    function endGame(win, draw) {
+      over = true;
+      if (win) {
+        win.forEach(idx => cells[idx].classList.add('win'));
+        if (mode === 1) {
+          statusEl.textContent = current === 'X' ? 'You win!' : 'AI wins!';
+        } else {
+          statusEl.textContent = `${current} wins!`;
+        }
+        scores[current]++;
+      } else {
+        statusEl.textContent = "It's a draw!";
+        scores.D++;
+      }
+      // block all cells
+      cells.forEach(c => { if (!c.classList.contains('taken')) c.classList.add('blocked'); });
+      updateScore();
+    }
+
+    function updateScore() {
+      document.getElementById('score-x').textContent = scores.X;
+      document.getElementById('score-o').textContent = scores.O;
+      document.getElementById('score-d').textContent = scores.D;
+    }
+
+    // --- Minimax AI ---
+    function minimax(b, isMax) {
+      const win = checkWin(b);
+      if (win) return isMax ? -10 : 10;
+      if (b.every(Boolean)) return 0;
+
+      let best = isMax ? -Infinity : Infinity;
+      for (let i = 0; i < 9; i++) {
+        if (!b[i]) {
+          b[i] = isMax ? 'O' : 'X';
+          const score = minimax(b, !isMax);
+          b[i] = null;
+          best = isMax ? Math.max(best, score) : Math.min(best, score);
+        }
+      }
+      return best;
+    }
+
+    function bestMove() {
+      let best = -Infinity, move = -1;
+      for (let i = 0; i < 9; i++) {
+        if (!board[i]) {
+          board[i] = 'O';
+          const score = minimax(board, false);
+          board[i] = null;
+          if (score > best) { best = score; move = i; }
+        }
+      }
+      return move;
+    }
+
+    function afterMove() {
+      const win = checkWin(board);
+      if (win) { endGame(win, false); return; }
+      if (board.every(Boolean)) { endGame(null, true); return; }
+      current = current === 'X' ? 'O' : 'X';
+      if (mode === 1) {
+        if (current === 'O') {
+          statusEl.textContent = 'AI is thinking…';
+          cells.forEach(c => c.classList.add('blocked'));
+          setTimeout(() => {
+            const m = bestMove();
+            cells.forEach(c => c.classList.remove('blocked'));
+            place(m, 'O');
+            const w2 = checkWin(board);
+            if (w2) { endGame(w2, false); return; }
+            if (board.every(Boolean)) { endGame(null, true); return; }
+            current = 'X';
+            statusEl.textContent = 'Your turn';
+          }, 300);
+        } else {
+          statusEl.textContent = 'Your turn';
+        }
+      } else {
+        statusEl.textContent = `${current}'s turn`;
+      }
+    }
+
+    cells.forEach(cell => {
+      cell.addEventListener('click', () => {
+        const i = +cell.dataset.i;
+        if (over || board[i] || cell.classList.contains('blocked')) return;
+        if (mode === 1 && current !== 'X') return;
+        place(i, current);
+        afterMove();
+      });
+    });
+
+    document.getElementById('restart').addEventListener('click', init);
+
+    init();
+  </script>
+</body>
+</html>
